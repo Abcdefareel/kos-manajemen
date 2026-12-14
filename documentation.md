@@ -1,23 +1,25 @@
+
 # Dokumentasi Sistem Manajemen Kos
 
-Dokumen ini menjelaskan alur, struktur, aturan data, dan cara menjalankan MVP Sistem Manajemen Kos. Aplikasi dibuat dengan Laravel 12, PHP 8.2+, Blade, dan PostgreSQL untuk penggunaan melalui browser.
+Dokumen ini menjelaskan alur, struktur, aturan data, dan cara menjalankan MVP Sistem Manajemen Kos. Aplikasi dibuat dengan Laravel 12, PHP 8.2+, Blade, dan PostgreSQL untuk penggunaan melalui browser, serta menyediakan REST API berversi untuk klien seperti Postman.
 
 ## 1. Tujuan dan ruang lingkup
 
-MVP membantu Admin dan Superadmin mencatat kamar, penghuni, dan pemesanan kamar pada satu lokasi kos. Penghuni tidak memiliki akun dan tidak dapat masuk ke aplikasi.
+MVP membantu pemilik mengelola satu atau beberapa kos dengan data kamar, penghuni, dan booking yang terpisah per kos. Pemilik dapat mendaftar dengan kos pertama lalu menambahkan kos lain setelah login. Superadmin tetap merupakan akun khusus dan dapat memilih kos untuk dukungan operasional. Penghuni tidak memiliki akun dan tidak dapat masuk ke aplikasi.
 
 ### Fitur yang tersedia
 
-- Login dan logout dengan sesi web.
+- Registrasi pemilik, login/logout dengan sesi web, dan pengelolaan/pemilihan kos aktif.
 - CRUD kamar.
 - CRUD penghuni dan unggah foto KTP privat.
 - Membuat, melihat, mencari, memfilter, mengubah, dan membatalkan booking.
 - Mencatat uang muka (DP) pada booking.
 - Mengubah status kamar melalui proses booking secara transaksional.
+- REST API `/api/v1` dengan autentikasi token untuk mengelola kamar, penghuni, foto KTP privat, dan booking. Lihat [API.md](./API.md) untuk cara mencoba endpoint.
 
 ### Belum termasuk
 
-REST API atau token, pembayaran sewa selain DP booking, kuitansi, ekspor laporan, check-in/check-out, perpanjangan sewa, dashboard, pengelolaan akun Admin, pengaturan kos, dan log aktivitas.
+Pembayaran sewa selain DP booking, kuitansi, ekspor laporan, check-in/check-out, perpanjangan sewa, dashboard, pengelolaan akun Admin, pengubahan/penghapusan kos, dan log aktivitas.
 
 ## 2. Teknologi dan prasyarat
 
@@ -86,7 +88,7 @@ php artisan migrate --seed
 
 Laravel membuat tabel migrasi saat perintah `migrate` pertama kali dijalankan. Karena itu, `php artisan migrate:status` pada database baru dapat melaporkan `Migration table not found`; jalankan `php artisan migrate --seed` untuk membuat tabel tersebut sekaligus menerapkan migrasi.
 
-Seeder membuat atau memperbarui dua akun berdasarkan email dari environment, serta membuat 20 kamar dummy jika nomor kamar tersebut belum ada. Menjalankan seeder lagi tidak menggandakan akun atau kamar dummy. Password akun di-hash sebelum disimpan.
+Seeder membuat atau memperbarui dua akun berdasarkan email dari environment, memastikan admin memiliki kos awal, serta membuat 20 kamar dummy pada kos admin jika nomor kamar tersebut belum ada. Menjalankan seeder lagi tidak menggandakan akun, kos awal, atau kamar dummy. Password akun di-hash sebelum disimpan. Migrasi pemisahan kos memindahkan data operasional lama ke kos pertama milik admin awal.
 
 ### 3.4 Menjalankan aplikasi
 
@@ -94,7 +96,7 @@ Seeder membuat atau memperbarui dua akun berdasarkan email dari environment, ser
 php artisan serve
 ```
 
-Buka `http://127.0.0.1:8000/login`. Untuk menghapus cache konfigurasi setelah perubahan `.env`:
+Buka `http://127.0.0.1:8000/login` untuk masuk, atau `/register` untuk membuat akun pemilik beserta kos pertamanya. Untuk menghapus cache konfigurasi setelah perubahan `.env`:
 
 ```powershell
 php artisan config:clear
@@ -102,7 +104,7 @@ php artisan config:clear
 
 ## 4. Peran dan autentikasi
 
-Hanya akun dengan role `admin` atau `superadmin` yang dapat memakai fitur operasional. Kedua role saat ini mendapat akses yang sama untuk kamar, penghuni, booking, dan foto KTP. Fitur khusus Superadmin seperti kelola akun belum termasuk MVP.
+Hanya akun dengan role `admin` atau `superadmin` yang dapat memakai fitur operasional. Admin hanya dapat melihat kos miliknya dan memilih satu kos aktif; kamar, penghuni, booking, serta foto KTP dibatasi ke kos tersebut. Superadmin tetap memiliki akses ke semua kos dan dapat memilih properti yang ingin dikelola.
 
 Alur autentikasi:
 
@@ -110,10 +112,11 @@ Alur autentikasi:
 2. Jika belum login, Laravel mengarahkannya ke halaman `/login`.
 3. Pengguna mengirim email dan password melalui formulir. Percobaan login dibatasi maksimal lima kali per menit.
 4. Jika kredensial valid, sesi diregenerasi dan pengguna diarahkan ke halaman yang diminta atau daftar booking.
-5. Middleware `role:admin,superadmin` memeriksa role di sisi server. Role lain menerima respons HTTP 403.
-6. Logout mengakhiri autentikasi, menginvalidasi sesi, dan meregenerasi token CSRF.
+5. Pemilik yang mendaftar dibuat dengan role `admin`; role tidak dapat dipilih dari formulir. Registrasi membuat akun dan kos pertama dalam satu transaksi.
+6. Middleware `role:admin,superadmin` dan pemilih kos aktif memeriksa hak akses di sisi server. Role lain menerima respons HTTP 403 dan admin tidak dapat mengakses kos milik akun lain.
+7. Logout mengakhiri autentikasi, menginvalidasi sesi, dan meregenerasi token CSRF.
 
-Halaman login tersedia bagi guest. Halaman kamar, penghuni, booking, logout, dan foto KTP dilindungi autentikasi dan role.
+Halaman login dan registrasi tersedia bagi guest. Halaman kamar, penghuni, booking, kos, logout, dan foto KTP dilindungi autentikasi dan role.
 
 ## 5. Alur penggunaan aplikasi
 
@@ -172,20 +175,20 @@ Jika foto diganti, file lama dihapus setelah data penghuni berhasil diperbarui. 
 
 ### Status kamar
 
-| Nilai database | Arti |
-|---|---|
-| `kosong` | Dapat dipilih untuk booking |
-| `dipesan` | Sedang memiliki booking aktif |
-| `terisi` | Disediakan untuk alur operasional berikutnya; check-in belum dikerjakan |
-| `perbaikan` | Tidak tersedia karena perbaikan |
+| Nilai database | Arti                                                                    |
+| -------------- | ----------------------------------------------------------------------- |
+| `kosong`     | Dapat dipilih untuk booking                                             |
+| `dipesan`    | Sedang memiliki booking aktif                                           |
+| `terisi`     | Disediakan untuk alur operasional berikutnya; check-in belum dikerjakan |
+| `perbaikan`  | Tidak tersedia karena perbaikan                                         |
 
 Di MVP, perubahan status kamar dilakukan melalui logika booking. Form CRUD kamar tidak menerima status dari pengguna.
 
 ### Status booking
 
-| Nilai database | Arti |
-|---|---|
-| `dipesan` | Booking aktif |
+| Nilai database | Arti                                       |
+| -------------- | ------------------------------------------ |
+| `dipesan`    | Booking aktif                              |
 | `dibatalkan` | Booking dibatalkan, riwayat tetap disimpan |
 
 MVP memakai status kamar sebagai kunci ketersediaan: satu kamar yang sudah `dipesan` tidak dapat menerima booking aktif lain, meskipun tanggal booking kedua berbeda. Pemeriksaan tumpang-tindih tanggal dan pemesanan berulang setelah periode sewa belum menjadi alur terpisah di MVP.
@@ -202,53 +205,59 @@ MVP memakai status kamar sebagai kunci ketersediaan: satu kamar yang sudah `dipe
 
 ## 7. Struktur data dan relasi
 
-| Tabel | Kolom utama | Relasi/keterangan |
-|---|---|---|
-| `users` | `id`, `name`, `email`, `role`, `password`, timestamps | Untuk akun Admin dan Superadmin. Password tersimpan sebagai hash. |
-| `rooms` | `id`, `room_number`, `type`, `price_per_month`, `facilities`, `status`, timestamps | `room_number` unik. Satu kamar memiliki banyak record booking sepanjang waktu. |
-| `tenants` | `id`, `name`, `phone`, `id_number`, `id_photo_path`, `entry_date`, `exit_date`, timestamps | `id_number` unik. Satu penghuni dapat tercatat di banyak booking sepanjang waktu. |
-| `bookings` | `id`, `room_id`, `tenant_id`, `start_date`, `duration_months`, `down_payment`, `status`, timestamps | Foreign key ke `rooms` dan `tenants`; penghapusan parent ditolak bila masih direferensikan. |
+| Tabel        | Kolom utama                                                                                                       | Relasi/keterangan                                                                               |
+| ------------ | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `users`    | `id`, `name`, `email`, `role`, `password`, timestamps | Akun pemilik kos/Admin atau Superadmin; password tersimpan sebagai hash. |
+| `kos`      | `id`, `user_id`, `name`, timestamps | Satu akun pemilik dapat memiliki beberapa kos. |
+| `rooms`    | `id`, `kos_id`, `room_number`, `type`, `price_per_month`, `facilities`, `status`, timestamps | Nomor kamar unik per kos. Satu kamar memiliki banyak record booking sepanjang waktu. |
+| `tenants`  | `id`, `kos_id`, `name`, `phone`, `id_number`, `id_photo_path`, `entry_date`, `exit_date`, timestamps | Nomor identitas unik per kos. Satu penghuni dapat tercatat di banyak booking sepanjang waktu. |
+| `bookings` | `id`, `kos_id`, `room_id`, `tenant_id`, `start_date`, `duration_months`, `down_payment`, `status`, timestamps | Foreign key ke kos, kamar, dan tenant; penghapusan parent ditolak bila masih direferensikan. |
 
 Relasi Eloquent:
 
 - `Room hasMany Booking`; `Booking belongsTo Room`.
 - `Tenant hasMany Booking`; `Booking belongsTo Tenant`.
+- `User hasMany Kos`; `Kos belongsTo User`.
+- `Kos hasMany Room, Tenant, dan Booking`; setiap data operasional terikat ke kos aktif.
 
 Tabel `payments` belum dibuat karena pencatatan pembayaran selain DP merupakan fitur fase berikutnya.
 
 ## 8. Rute web utama
 
-| Method | URL | Kegunaan | Akses |
-|---|---|---|---|
-| GET | `/` | Mengarahkan pengguna terautentikasi ke booking | Login |
-| GET, POST | `/login` | Form dan proses login | Guest |
-| POST | `/logout` | Mengakhiri sesi | Admin/Superadmin |
-| GET, POST, PUT/PATCH, DELETE | `/rooms` | Daftar, tambah, ubah, dan hapus kamar | Admin/Superadmin |
-| GET, POST, PUT/PATCH, DELETE | `/tenants` | Daftar, tambah, ubah, dan hapus penghuni | Admin/Superadmin |
-| GET | `/tenants/{tenant}/id-photo` | Mengunduh foto KTP privat | Admin/Superadmin |
-| GET, POST | `/bookings` | Daftar/filter dan membuat booking | Admin/Superadmin |
-| GET | `/bookings/create` | Form booking | Admin/Superadmin |
-| GET, PUT | `/bookings/{booking}/edit` | Form dan proses perubahan booking | Admin/Superadmin |
-| PATCH | `/bookings/{booking}/cancel` | Membatalkan booking | Admin/Superadmin |
+| Method                       | URL                            | Kegunaan                                       | Akses            |
+| ---------------------------- | ------------------------------ | ---------------------------------------------- | ---------------- |
+| GET                          | `/`                          | Mengarahkan pengguna terautentikasi ke booking | Login            |
+| GET, POST                    | `/login`                     | Form dan proses login                          | Guest            |
+| GET, POST                    | `/register`                  | Daftar akun pemilik dan kos pertama            | Guest            |
+| GET, POST                    | `/kos`                       | Lihat atau tambah kos milik akun               | Admin            |
+| POST                         | `/kos/{kos}/activate`        | Memilih kos aktif                              | Admin/Superadmin |
+| POST                         | `/logout`                    | Mengakhiri sesi                                | Admin/Superadmin |
+| GET, POST, PUT/PATCH, DELETE | `/rooms`                     | Daftar, tambah, ubah, dan hapus kamar          | Admin/Superadmin |
+| GET, POST, PUT/PATCH, DELETE | `/tenants`                   | Daftar, tambah, ubah, dan hapus penghuni       | Admin/Superadmin |
+| GET                          | `/tenants/{tenant}/id-photo` | Mengunduh foto KTP privat                      | Admin/Superadmin |
+| GET, POST                    | `/bookings`                  | Daftar/filter dan membuat booking              | Admin/Superadmin |
+| GET                          | `/bookings/create`           | Form booking                                   | Admin/Superadmin |
+| GET, PUT                     | `/bookings/{booking}/edit`   | Form dan proses perubahan booking              | Admin/Superadmin |
+| PATCH                        | `/bookings/{booking}/cancel` | Membatalkan booking                            | Admin/Superadmin |
 
 Rute tersebut adalah rute web Laravel berbasis sesi dan CSRF, bukan REST API untuk klien mobile.
 
 ## 9. Lokasi kode penting
 
-| Lokasi | Tanggung jawab |
-|---|---|
-| `routes/web.php` | Rute browser dan middleware akses |
-| `app/Http/Controllers/Auth/AuthenticatedSessionController.php` | Login dan logout |
-| `app/Http/Middleware/EnsureUserHasRole.php` | Pemeriksaan role |
-| `app/Http/Controllers/RoomController.php` | CRUD kamar dan proteksi penghapusan |
-| `app/Http/Controllers/TenantController.php` | CRUD penghuni, validasi, unggah/hapus foto |
-| `app/Http/Controllers/TenantIdPhotoController.php` | Unduhan foto KTP privat |
-| `app/Http/Controllers/BookingController.php` | Pencarian, filter, pagination, transaksi booking |
-| `app/Models/` | Model dan relasi Eloquent |
-| `database/migrations/` | Skema dan foreign key |
-| `database/seeders/DatabaseSeeder.php` | Akun awal dan 20 kamar dummy |
-| `resources/views/` | Layout Blade dan halaman login/kamar/penghuni/booking |
-| `tests/Feature/MvpWorkflowTest.php` | Tes alur autentikasi, booking, KTP, dan seeder |
+| Lokasi                                                           | Tanggung jawab                                        |
+| ---------------------------------------------------------------- | ----------------------------------------------------- |
+| `routes/web.php`                                               | Rute browser dan middleware akses                     |
+| `app/Http/Controllers/Auth/AuthenticatedSessionController.php` | Login dan logout                                      |
+| `app/Http/Middleware/EnsureUserHasRole.php`                    | Pemeriksaan role                                      |
+| `app/Http/Controllers/RoomController.php`                      | CRUD kamar dan proteksi penghapusan                   |
+| `app/Http/Controllers/TenantController.php`                    | CRUD penghuni, validasi, unggah/hapus foto            |
+| `app/Http/Controllers/TenantIdPhotoController.php`             | Unduhan foto KTP privat                               |
+| `app/Http/Controllers/BookingController.php`                   | Pencarian, filter, pagination, transaksi booking      |
+| `app/Models/`                                                  | Model dan relasi Eloquent                             |
+| `database/migrations/`                                         | Skema dan foreign key                                 |
+| `database/seeders/DatabaseSeeder.php`                          | Akun awal dan 20 kamar dummy                          |
+| `resources/views/`                                             | Layout Blade dan halaman login/kamar/penghuni/booking |
+| `tests/Feature/MvpWorkflowTest.php`                            | Tes alur autentikasi, booking, KTP, dan seeder        |
 
 ### Sistem desain antarmuka
 
@@ -291,4 +300,4 @@ Jalankan `php artisan config:clear`, lalu ulangi perintah Artisan. Jangan membag
 
 ## 12. Pengembangan lanjutan
 
-Sebelum mengembangkan fase berikutnya, cakupan yang belum tersedia perlu direncanakan terpisah: alur check-in/check-out dan transisi status `terisi`, pengelolaan akun Admin, pembayaran berulang, kuitansi, ekspor, dashboard, dan API berversi. Jangan menganggap bahwa tabel atau endpoint fitur-fitur tersebut telah tersedia pada MVP.
+Sebelum mengembangkan fase berikutnya, cakupan yang belum tersedia perlu direncanakan terpisah: alur check-in/check-out dan transisi status `terisi`, pengelolaan akun Admin, pembayaran berulang, kuitansi, ekspor, dan dashboard. Jangan menganggap bahwa tabel atau endpoint fitur-fitur tersebut telah tersedia pada MVP.

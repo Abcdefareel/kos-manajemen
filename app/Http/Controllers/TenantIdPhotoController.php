@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Tenant;
+use App\Support\CurrentKos;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -11,6 +12,7 @@ class TenantIdPhotoController extends Controller
 {
     public function preview(Tenant $tenant): StreamedResponse
     {
+        CurrentKos::ensure($tenant);
         abort_unless($tenant->id_photo_path && Storage::disk('local')->exists($tenant->id_photo_path), 404);
 
         $disk = Storage::disk('local');
@@ -30,8 +32,16 @@ class TenantIdPhotoController extends Controller
 
     public function show(Tenant $tenant): StreamedResponse
     {
+        CurrentKos::ensure($tenant);
         abort_unless($tenant->id_photo_path && Storage::disk('local')->exists($tenant->id_photo_path), 404);
 
-        return Storage::disk('local')->download($tenant->id_photo_path, 'ktp-'.$tenant->id.'.'.pathinfo($tenant->id_photo_path, PATHINFO_EXTENSION));
+        $response = Storage::disk('local')->download(
+            $tenant->id_photo_path,
+            'ktp-'.$tenant->id.'.'.pathinfo($tenant->id_photo_path, PATHINFO_EXTENSION)
+        );
+        $response->headers->set('Cache-Control', 'private, no-store');
+        $response->headers->set('X-Content-Type-Options', 'nosniff');
+
+        return $response;
     }
 }

@@ -11,6 +11,7 @@ class Booking extends Model
     public const STATUS_CANCELLED = 'dibatalkan';
 
     protected $fillable = [
+        'kos_id',
         'room_id',
         'tenant_id',
         'start_date',
@@ -36,5 +37,10 @@ class Booking extends Model
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
+    }
+
+    public function kos(): BelongsTo
+    {
+        return $this->belongsTo(Kos::class);
     }
 }

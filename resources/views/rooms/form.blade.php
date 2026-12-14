@@ -18,7 +18,7 @@
             @if ($room->exists)<p class="flex items-center gap-2 text-sm text-muted">Status saat ini: <x-badge :status="$room->status" :label="ucfirst($room->status)" /></p>@endif
             <div class="pt-2">
                 <x-button type="submit" class="w-full">Simpan kamar</x-button>
-                <a href="{{ route('rooms.index') }}" data-modal-close class="mt-3 block py-2 text-center text-sm font-bold text-muted hover:text-primary">Batal</a>
+                <a href="{{ route('rooms.index') }}" class="mt-3 block py-2 text-center text-sm font-bold text-muted hover:text-primary">Batal</a>
             </div>
         </form>
     </x-modal>

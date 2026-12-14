@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Tenant;
+use App\Support\CurrentKos;
+use App\Support\TenantPhotoValidation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -17,19 +19,19 @@ class TenantController extends Controller
         $search = trim((string) ($filters['search'] ?? ''));
 
         return view('tenants.index', [
-            'tenants' => Tenant::query()
+            'tenants' => CurrentKos::query(Tenant::query())
                 ->when($search !== '', fn ($query) => $query->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower($search).'%']))
                 ->orderBy('name')
                 ->paginate(15)
                 ->withQueryString(),
             'search' => $search,
-            'tenantCount' => Tenant::count(),
+            'tenantCount' => CurrentKos::query(Tenant::query())->count(),
         ]);
     }
 
     public function create(): View
     {
-        return view('tenants.form', ['tenant' => new Tenant()]);
+        return view('tenants.form', ['tenant' => new Tenant]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -39,18 +41,21 @@ class TenantController extends Controller
             $data['id_photo_path'] = $request->file('id_photo')->store('tenant-ids', 'local');
         }
 
-        Tenant::create($data);
+        Tenant::create($data + ['kos_id' => CurrentKos::id()]);
 
         return redirect()->route('tenants.index')->with('success', 'Data penghuni berhasil ditambahkan.');
     }
 
     public function edit(Tenant $tenant): View
     {
+        CurrentKos::ensure($tenant);
+
         return view('tenants.form', compact('tenant'));
     }
 
     public function update(Request $request, Tenant $tenant): RedirectResponse
     {
+        CurrentKos::ensure($tenant);
         $data = $this->validatedData($request, $tenant);
         $oldPhoto = $tenant->id_photo_path;
 
@@ -69,6 +74,8 @@ class TenantController extends Controller
 
     public function destroy(Tenant $tenant): RedirectResponse
     {
+        CurrentKos::ensure($tenant);
+
         if ($tenant->bookings()->exists()) {
             return back()->with('error', 'Penghuni tidak dapat dihapus karena memiliki riwayat booking.');
         }
@@ -92,8 +99,15 @@ class TenantController extends Controller
         return $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['required', 'string', 'max:50'],
-            'id_number' => ['required', 'string', 'max:100', Rule::unique('tenants', 'id_number')->ignore($tenant)],
-            'id_photo' => ['nullable', 'image', 'max:5120'],
+            'id_number' => [
+                'required',
+                'string',
+                'max:100',
+                Rule::unique('tenants', 'id_number')
+                    ->where(fn ($query) => $query->where('kos_id', CurrentKos::id()))
+                    ->ignore($tenant),
+            ],
+            'id_photo' => TenantPhotoValidation::rules(),
             'entry_date' => ['nullable', 'date'],
             'exit_date' => $exitDateRules,
         ]);

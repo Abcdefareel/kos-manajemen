@@ -32,7 +32,7 @@
             <x-input name="down_payment" label="Uang muka / DP (rupiah)" type="number" :value="$booking->down_payment" min="0" step="1" placeholder="0" :required="true" />
             <div class="pt-2">
                 <x-button type="submit" class="w-full" :disabled="$rooms->isEmpty() || $tenants->isEmpty()">Simpan booking</x-button>
-                <a href="{{ route('bookings.index') }}" data-modal-close class="mt-3 block py-2 text-center text-sm font-bold text-muted hover:text-primary">Batal</a>
+                <a href="{{ route('bookings.index') }}" class="mt-3 block py-2 text-center text-sm font-bold text-muted hover:text-primary">Batal</a>
             </div>
         </form>
     </x-modal>

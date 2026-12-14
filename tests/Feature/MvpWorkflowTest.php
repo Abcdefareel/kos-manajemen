@@ -18,12 +18,17 @@ class MvpWorkflowTest extends TestCase
 
     private function admin(): User
     {
-        return User::factory()->create(['role' => 'admin']);
+        $user = User::factory()->create(['role' => 'admin']);
+        $kos = $user->kos()->create(['name' => 'Kos Test']);
+        session(['active_kos_id' => $kos->id]);
+
+        return $user;
     }
 
     private function room(array $attributes = []): Room
     {
         return Room::create($attributes + [
+            'kos_id' => session('active_kos_id'),
             'room_number' => '01',
             'type' => 'Standard',
             'price_per_month' => 750000,
@@ -34,6 +39,7 @@ class MvpWorkflowTest extends TestCase
     private function tenant(array $attributes = []): Tenant
     {
         return Tenant::create($attributes + [
+            'kos_id' => session('active_kos_id'),
             'name' => 'Budi Santoso',
             'phone' => '08123456789',
             'id_number' => '1234567890123456',
@@ -48,6 +54,15 @@ class MvpWorkflowTest extends TestCase
         $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
             ->assertRedirect(route('rooms.index'));
         $this->get(route('rooms.index'))->assertOk();
+    }
+
+    public function test_room_form_uses_a_regular_page_card_without_a_blurred_overlay(): void
+    {
+        $this->actingAs($this->admin())
+            ->get(route('rooms.create'))
+            ->assertOk()
+            ->assertSee('mx-auto w-full max-w-2xl py-4 sm:py-8')
+            ->assertDontSee('backdrop-blur');
     }
 
     public function test_other_roles_are_denied_and_logout_ends_the_session(): void
@@ -125,6 +140,7 @@ class MvpWorkflowTest extends TestCase
         $room = $this->room();
         $tenant = $this->tenant();
         Booking::create([
+            'kos_id' => session('active_kos_id'),
             'room_id' => $room->id,
             'tenant_id' => $tenant->id,
             'start_date' => '2026-12-01',
@@ -147,7 +163,9 @@ class MvpWorkflowTest extends TestCase
             'name' => 'Siti Aminah',
             'phone' => '0811111111',
             'id_number' => '9876543210123456',
-            'id_photo' => UploadedFile::fake()->create('ktp.jpg', 10, 'image/jpeg'),
+            'id_photo' => UploadedFile::fake()->createWithContent('ktp.jpg', base64_decode(
+                '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAH/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAEFAqf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAEDAQE/AV//xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAECAQE/AV//xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAY/Ao//xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAE/IT//2Q=='
+            )),
         ])->assertRedirect(route('tenants.index'));
 
         $tenant = Tenant::firstOrFail();
@@ -181,12 +199,121 @@ class MvpWorkflowTest extends TestCase
 
     public function test_database_seeder_is_repeatable_and_creates_expected_accounts_and_rooms(): void
     {
-        $this->seed(DatabaseSeeder::class);
-        $this->seed(DatabaseSeeder::class);
+        $environment = $this->setSeederEnvironment();
+        try {
+            $this->seed(DatabaseSeeder::class);
+            $this->seed(DatabaseSeeder::class);
+        } finally {
+            $this->restoreEnvironment($environment);
+        }
 
         $this->assertDatabaseCount('users', 2);
         $this->assertDatabaseCount('rooms', 20);
         $this->assertDatabaseHas('users', ['role' => 'superadmin']);
         $this->assertDatabaseHas('users', ['role' => 'admin']);
+    }
+
+    public function test_user_can_own_multiple_kos(): void
+    {
+        $owner = User::factory()->create(['role' => 'admin']);
+
+        $owner->kos()->create(['name' => 'Kos Melati']);
+        $owner->kos()->create(['name' => 'Kos Anggrek']);
+
+        $this->assertCount(2, $owner->kos);
+        $this->assertDatabaseHas('kos', ['user_id' => $owner->id, 'name' => 'Kos Melati']);
+        $this->assertDatabaseHas('kos', ['user_id' => $owner->id, 'name' => 'Kos Anggrek']);
+    }
+
+    public function test_owner_registration_creates_an_admin_account_and_first_kos(): void
+    {
+        $this->get(route('register'))->assertOk()->assertSee('Nama kos pertama');
+
+        $this->post(route('register.store'), [
+            'name' => 'Dewi Pemilik',
+            'email' => 'dewi@example.test',
+            'kos_name' => 'Kos Melati',
+            'password' => 'password-aman',
+            'password_confirmation' => 'password-aman',
+            'role' => 'superadmin',
+        ])->assertRedirect(route('bookings.index'));
+
+        $owner = User::where('email', 'dewi@example.test')->firstOrFail();
+        $this->assertSame('admin', $owner->role);
+        $this->assertDatabaseHas('kos', ['user_id' => $owner->id, 'name' => 'Kos Melati']);
+        $this->assertAuthenticatedAs($owner);
+        $this->get(route('rooms.index'))->assertOk();
+    }
+
+    public function test_owner_data_is_isolated_between_active_kos(): void
+    {
+        $owner = $this->admin();
+        $firstKos = $owner->kos()->firstOrFail();
+        $this->actingAs($owner);
+        $firstRoom = $this->room();
+        $this->get(route('kos.index'))->assertOk()->assertSee('Kos Test');
+        $this->get(route('kos.create'))->assertOk();
+
+        $this->post(route('kos.store'), ['name' => 'Kos Kedua'])->assertRedirect(route('bookings.index'));
+        $secondKos = $owner->kos()->where('name', 'Kos Kedua')->firstOrFail();
+        $this->post(route('rooms.store'), [
+            'room_number' => '01',
+            'type' => 'Deluxe',
+            'price_per_month' => 1000000,
+        ])->assertRedirect(route('rooms.index'));
+
+        $this->get(route('rooms.index'))->assertOk()->assertSee('Deluxe');
+        $this->assertDatabaseHas('rooms', ['id' => $firstRoom->id, 'kos_id' => $firstKos->id]);
+        $this->assertDatabaseHas('rooms', ['room_number' => '01', 'kos_id' => $secondKos->id]);
+        $this->get(route('rooms.edit', $firstRoom))->assertNotFound();
+    }
+
+    public function test_superadmin_can_select_a_property_without_being_its_owner(): void
+    {
+        $owner = User::factory()->create(['role' => 'admin']);
+        $kos = $owner->kos()->create(['name' => 'Kos Pemilik']);
+        $superadmin = User::factory()->create(['role' => 'superadmin']);
+
+        $this->actingAs($superadmin)
+            ->post(route('kos.activate', $kos))
+            ->assertRedirect(route('bookings.index'));
+
+        $this->get(route('rooms.index'))->assertOk();
+    }
+
+    public function test_admin_name_is_configurable_and_superadmin_name_remains_fixed(): void
+    {
+        $environment = $this->setSeederEnvironment();
+        putenv('ADMIN_NAME=Pemilik Kos Melati');
+
+        try {
+            $this->seed(DatabaseSeeder::class);
+        } finally {
+            putenv('ADMIN_NAME');
+            $this->restoreEnvironment($environment);
+        }
+
+        $this->assertDatabaseHas('users', ['role' => 'admin', 'name' => 'Pemilik Kos Melati']);
+        $this->assertDatabaseHas('users', ['role' => 'superadmin', 'name' => 'Superadmin']);
+    }
+
+    private function setSeederEnvironment(): array
+    {
+        $keys = ['SUPERADMIN_EMAIL', 'SUPERADMIN_PASSWORD', 'ADMIN_EMAIL', 'ADMIN_PASSWORD'];
+        $previous = [];
+
+        foreach ($keys as $key) {
+            $previous[$key] = getenv($key);
+            putenv($key.'='.strtolower($key).'-test');
+        }
+
+        return $previous;
+    }
+
+    private function restoreEnvironment(array $environment): void
+    {
+        foreach ($environment as $key => $value) {
+            putenv($value === false ? $key : $key.'='.$value);
+        }
     }
 }

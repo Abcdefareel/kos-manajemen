@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Room;
+use App\Support\CurrentKos;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -13,9 +14,9 @@ class RoomController extends Controller
     public function index(): View
     {
         return view('rooms.index', [
-            'rooms' => Room::query()->orderBy('room_number')->paginate(15),
-            'roomCount' => Room::count(),
-            'availableRoomCount' => Room::where('status', Room::STATUS_EMPTY)->count(),
+            'rooms' => CurrentKos::query(Room::query())->orderBy('room_number')->paginate(15),
+            'roomCount' => CurrentKos::query(Room::query())->count(),
+            'availableRoomCount' => CurrentKos::query(Room::query())->where('status', Room::STATUS_EMPTY)->count(),
         ]);
     }
 
@@ -26,18 +27,20 @@ class RoomController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        Room::create($this->validatedData($request));
+        Room::create($this->validatedData($request) + ['kos_id' => CurrentKos::id()]);
 
         return redirect()->route('rooms.index')->with('success', 'Kamar berhasil ditambahkan.');
     }
 
     public function edit(Room $room): View
     {
+        CurrentKos::ensure($room);
         return view('rooms.form', compact('room'));
     }
 
     public function update(Request $request, Room $room): RedirectResponse
     {
+        CurrentKos::ensure($room);
         $room->update($this->validatedData($request, $room));
 
         return redirect()->route('rooms.index')->with('success', 'Data kamar berhasil diperbarui.');
@@ -45,6 +48,8 @@ class RoomController extends Controller
 
     public function destroy(Room $room): RedirectResponse
     {
+        CurrentKos::ensure($room);
+
         if ($room->bookings()->exists()) {
             return back()->with('error', 'Kamar tidak dapat dihapus karena memiliki riwayat booking.');
         }
@@ -57,7 +62,14 @@ class RoomController extends Controller
     private function validatedData(Request $request, ?Room $room = null): array
     {
         return $request->validate([
-            'room_number' => ['required', 'string', 'max:50', Rule::unique('rooms', 'room_number')->ignore($room)],
+            'room_number' => [
+                'required',
+                'string',
+                'max:50',
+                Rule::unique('rooms', 'room_number')
+                    ->where(fn ($query) => $query->where('kos_id', CurrentKos::id()))
+                    ->ignore($room),
+            ],
             'type' => ['required', 'string', 'max:100'],
             'price_per_month' => ['required', 'integer', 'min:0'],
             'facilities' => ['nullable', 'string', 'max:5000'],

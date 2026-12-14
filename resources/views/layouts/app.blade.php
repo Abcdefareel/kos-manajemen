@@ -5,9 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'huni')</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body>
@@ -33,6 +30,13 @@
             <div class="min-w-0 flex-1 pb-24 md:ml-28 md:pb-0">
                 <header class="mx-auto flex max-w-[1500px] flex-wrap items-center gap-4 px-5 py-5 sm:px-8 lg:px-12">
                     <a href="{{ route('bookings.index') }}" class="mr-auto text-lg font-extrabold tracking-tight text-primary-dark sm:mr-0">huni</a>
+                    @isset($activeKos)
+                        <a href="{{ route('kos.index') }}" class="rounded-full bg-periwinkle px-4 py-2 text-sm font-bold text-indigo" aria-label="Kos aktif: {{ $activeKos->name }}">Kos: {{ $activeKos->name }}</a>
+                    @endisset
+                    @if (auth()->user()->isSuperadmin())
+                        <a href="{{ route('superadmin.admins.index') }}" class="rounded-full bg-surface-alt px-4 py-2 text-sm font-bold text-ink">Admin</a>
+                        <a href="{{ route('superadmin.kos.index') }}" class="rounded-full bg-surface-alt px-4 py-2 text-sm font-bold text-ink">Semua kos</a>
+                    @endif
                     <form method="GET" action="{{ route('bookings.index') }}" role="search" class="order-3 w-full sm:order-none sm:mx-auto sm:max-w-md sm:flex-1">
                         <label class="sr-only" for="global-search">Cari booking, penghuni, atau kamar</label>
                         <div class="relative">

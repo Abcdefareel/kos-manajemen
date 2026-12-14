@@ -11,7 +11,7 @@
         'primary' => 'bg-primary text-white shadow-primary hover:bg-primary-dark',
         'secondary' => 'bg-neutral text-ink hover:bg-neutral/70',
         'outline' => 'bg-transparent text-primary ring-1 ring-primary/30 hover:bg-pink/20',
-        'icon' => 'size-10 rounded-full bg-surface-alt p-0 text-muted hover:bg-periwinkle hover:text-indigo',
+        'icon' => 'size-10 rounded-full bg-surface-alt p-0 text-ink hover:bg-periwinkle hover:text-indigo [&_svg]:block [&_svg]:shrink-0',
         'danger' => 'bg-primary text-white shadow-primary hover:bg-primary-dark',
         'text' => 'bg-transparent px-3 text-muted hover:text-primary',
     ];

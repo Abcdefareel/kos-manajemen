@@ -26,7 +26,7 @@
             </div>
             <div class="pt-2">
                 <x-button type="submit" class="w-full">Simpan penyewa</x-button>
-                <a href="{{ route('tenants.index') }}" data-modal-close class="mt-3 block py-2 text-center text-sm font-bold text-muted hover:text-primary">Batal</a>
+                <a href="{{ route('tenants.index') }}" class="mt-3 block py-2 text-center text-sm font-bold text-muted hover:text-primary">Batal</a>
             </div>
         </form>
     </x-modal>

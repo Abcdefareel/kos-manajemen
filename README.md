@@ -1,6 +1,6 @@
 # huni — Sistem Manajemen Kos
 
-Aplikasi web Laravel untuk Admin dan Superadmin dalam mengelola kamar, penghuni, dan booking kos. MVP memakai Blade dan sesi web; belum mencakup REST API, pembayaran selain DP booking, kuitansi, ekspor laporan, check-in/out, dashboard, atau pengelolaan akun.
+Aplikasi Laravel untuk pemilik kos, Admin, dan Superadmin dalam mengelola beberapa properti kos beserta kamar, penghuni, dan bookingnya. Pemilik dapat mendaftar, menambahkan kos, dan berpindah kos aktif; data operasional dipisahkan per kos. MVP menyediakan aplikasi web Blade berbasis sesi dan REST API berbasis token; belum mencakup pembayaran selain DP booking, kuitansi, ekspor laporan, check-in/out, dashboard, atau administrasi akun.
 
 ## Persyaratan
 
@@ -22,7 +22,7 @@ Aplikasi web Laravel untuk Admin dan Superadmin dalam mengelola kamar, penghuni,
    ```
 
 2. Buat database PostgreSQL `kos_manajemen`. Atur `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` di `.env`.
-3. Tetapkan `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`, `ADMIN_EMAIL`, dan `ADMIN_PASSWORD` di `.env` sebelum menjalankan seeder. Di environment lokal/testing, bila password tidak diisi, seeder memakai kredensial pengembangan `superadmin@example.test` / `GantiPasswordSuperadmin123!` dan `admin@example.test` / `GantiPasswordAdmin123!`. Ganti password tersebut sebelum aplikasi dipakai sungguhan. Seeder tidak menyediakan fallback kredensial untuk production.
+3. Tetapkan `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`, `ADMIN_EMAIL`, dan `ADMIN_PASSWORD` di `.env` sebelum menjalankan seeder. Seeder tidak menyediakan kredensial default untuk superadmin; gunakan password kuat dan jangan menyimpan `.env` ke repository. Akun superadmin dibuat melalui seeder, bukan registrasi publik.
 4. Jalankan migrasi dan seeder:
 
    ```sh
@@ -37,11 +37,13 @@ Aplikasi web Laravel untuk Admin dan Superadmin dalam mengelola kamar, penghuni,
 
 Selama pengembangan front-end, jalankan `npm run dev` di terminal terpisah agar Vite memuat ulang asset.
 
-Buka `http://127.0.0.1:8000/login`. KTP disimpan pada disk privat Laravel, bukan folder publik, dan hanya dapat diunduh setelah login.
+Buka `http://127.0.0.1:8000/login` untuk masuk atau pilih tautan daftar pemilik kos. KTP disimpan pada disk privat Laravel, bukan folder publik, dan hanya dapat diunduh setelah login.
 
 ## Fitur MVP
 
-- Login/logout berbasis sesi dan pembatasan akses role admin/superadmin.
+- Registrasi pemilik dengan kos pertama, tambah/pilih kos aktif, dan login/logout berbasis sesi.
+- Data kamar, penghuni, dan booking terisolasi per kos; Superadmin dapat memilih kos.
+- REST API versi 1 untuk autentikasi token, kamar, tenant, foto KTP privat, booking, serta administrasi superadmin. Lihat [dokumentasi API dan Postman](API.md).
 - CRUD kamar, dengan status kamar yang diubah hanya oleh proses booking.
 - CRUD penghuni dan unggah foto KTP privat.
 - Buat, ubah, cari, filter, pagination, dan batalkan booking. Pembuatan, perubahan kamar, dan pembatalan menjaga konsistensi status kamar dalam transaksi database.

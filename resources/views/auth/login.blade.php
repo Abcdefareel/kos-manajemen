@@ -16,5 +16,9 @@
             <x-checkbox-pill name="remember" label="Ingat saya" />
             <x-button type="submit" class="w-full">Masuk</x-button>
         </form>
+        <p class="mt-6 text-center text-sm text-muted">
+            Belum punya akun?
+            <a href="{{ route('register') }}" class="font-bold text-indigo hover:underline">Daftar sebagai pemilik kos</a>
+        </p>
     </section>
 @endsection
