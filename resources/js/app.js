@@ -53,3 +53,45 @@ window.setTimeout(() => {
         window.setTimeout(() => toast.remove(), 300);
     });
 }, 5000);
+
+document.addEventListener('click', (event) => {
+    const toggle = event.target.closest('[data-sidebar-toggle]');
+    if (!toggle) {
+        return;
+    }
+
+    const shell = document.querySelector('[data-app-shell]');
+    if (!shell) {
+        return;
+    }
+
+    const collapsed = shell.classList.toggle('sidebar-collapsed');
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+    toggle.setAttribute('title', collapsed ? 'Buka sidebar' : 'Tutup sidebar');
+    toggle.setAttribute('aria-label', collapsed ? 'Buka sidebar' : 'Tutup sidebar');
+    try {
+        localStorage.setItem('huni_sidebar_collapsed', collapsed ? '1' : '0');
+    } catch {}
+});
+
+document.addEventListener('click', (event) => {
+    const trigger = event.target.closest('[data-booking-detail]');
+    if (!trigger) {
+        return;
+    }
+
+    const modal = document.querySelector('[data-booking-detail-modal]');
+    if (!modal) {
+        return;
+    }
+
+    const data = JSON.parse(trigger.dataset.bookingDetail);
+    modal.querySelectorAll('[data-bd]').forEach((el) => {
+        el.textContent = data[el.dataset.bd] ?? '—';
+    });
+    const link = modal.querySelector('[data-bd-link]');
+    if (link && data.edit_url) {
+        link.href = data.edit_url;
+    }
+    modal.classList.remove('hidden');
+});

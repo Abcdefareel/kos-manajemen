@@ -5,7 +5,7 @@
 @section('content')
     <x-page-header title="Booking kamar" subtitle="Atur pemesanan kamar dan uang muka penyewa dengan mudah.">
         <x-slot:actions>
-            <x-button :href="route('bookings.create')">
+            <x-button variant="yellow" :href="route('bookings.create')">
                 <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
                 Buat booking
             </x-button>
@@ -18,18 +18,20 @@
     </div>
 
     <x-filter-bar class="mb-6">
-        <form method="GET" action="{{ route('bookings.index') }}" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            <x-input name="search" label="Nama penyewa / nomor kamar" :value="$search" placeholder="Kata kunci" />
-            <x-select name="status" label="Status">
-                <option value="">Semua status</option>
-                <option value="dipesan" @selected(request('status') === 'dipesan')>Dipesan</option>
-                <option value="dibatalkan" @selected(request('status') === 'dibatalkan')>Dibatalkan</option>
-            </x-select>
-            <x-input name="date_from" label="Mulai dari" type="date" :value="request('date_from')" />
-            <x-input name="date_to" label="Sampai tanggal" type="date" :value="request('date_to')" />
-            <div class="flex items-end gap-2">
-                <x-button type="submit">Cari</x-button>
-                <x-button variant="outline" :href="route('bookings.index')">Reset</x-button>
+        <form method="GET" action="{{ route('bookings.index') }}">
+            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <x-input name="search" label="Nama / nomor kamar" :value="$search" placeholder="Kata kunci" />
+                <x-select name="status" label="Status">
+                    <option value="">Semua status</option>
+                    <option value="dipesan" @selected(request('status') === 'dipesan')>Dipesan</option>
+                    <option value="dibatalkan" @selected(request('status') === 'dibatalkan')>Dibatalkan</option>
+                </x-select>
+                <x-input name="date_from" label="Mulai dari" type="date" :value="request('date_from')" />
+                <x-input name="date_to" label="Sampai tanggal" type="date" :value="request('date_to')" />
+            </div>
+            <div class="mt-4 flex items-center justify-end gap-2 border-t border-neutral/60 pt-3.5">
+                <x-button variant="outline" :href="route('bookings.index')" class="px-5">Reset</x-button>
+                <x-button type="submit" class="px-6">Cari</x-button>
             </div>
         </form>
     </x-filter-bar>
@@ -42,7 +44,7 @@
             <tbody class="divide-y divide-neutral/60 text-sm">
             @forelse ($bookings as $booking)
                 <tr class="transition hover:bg-page/70">
-                    <td class="whitespace-nowrap px-5 py-4 font-semibold text-ink">{{ $booking->start_date->format('d-m-Y') }}</td>
+                    <td class="whitespace-nowrap px-5 py-4 font-semibold text-ink">{{ $booking->start_date->locale('id')->translatedFormat('l, d F Y') }}</td>
                     <td class="px-5 py-4 font-bold text-ink">{{ $booking->room->room_number }}</td>
                     <td class="px-5 py-4 text-ink">{{ $booking->tenant->name }}</td>
                     <td class="px-5 py-4 text-muted">{{ $booking->duration_months }} bulan</td>
@@ -67,7 +69,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="7" class="p-5"><x-empty-state title="Belum ada booking" description="Booking yang cocok dengan pencarian akan muncul di sini."><x-button :href="route('bookings.create')">Buat booking</x-button></x-empty-state></td></tr>
+                <tr><td colspan="7" class="p-5"><x-empty-state title="Belum ada booking" description="Booking yang cocok dengan pencarian akan muncul di sini."><x-button variant="yellow" :href="route('bookings.create')">Buat booking</x-button></x-empty-state></td></tr>
             @endforelse
             </tbody>
         </table>

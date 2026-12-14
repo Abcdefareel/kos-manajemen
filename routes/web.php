@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\BookingController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\KosController;
 use App\Http\Controllers\RoomController;
 use App\Http\Controllers\SuperadminController as WebSuperadminController;
@@ -36,6 +37,7 @@ Route::middleware(['auth', 'role:superadmin'])->prefix('superadmin')->name('supe
 });
 
 Route::middleware(['auth', 'role:admin,superadmin', 'active-kos'])->group(function () {
+    Route::get('/dashboard', DashboardController::class)->name('dashboard');
     Route::get('/tenants/{tenant}/id-photo/preview', [TenantIdPhotoController::class, 'preview'])->name('tenants.id-photo.preview');
     Route::get('/tenants/{tenant}/id-photo', [TenantIdPhotoController::class, 'show'])->name('tenants.id-photo');
     Route::resource('rooms', RoomController::class)->except('show');

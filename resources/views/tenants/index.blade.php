@@ -30,26 +30,42 @@
     @if ($tenants->count())
         <div class="grid gap-4 lg:grid-cols-2">
             @foreach ($tenants as $tenant)
-                <x-data-card :title="$tenant->name" :subtitle="$tenant->phone">
+                @php
+                    $initials = collect(preg_split('/\s+/', trim($tenant->name)))
+                        ->filter()
+                        ->take(2)
+                        ->map(fn ($word) => mb_strtoupper(mb_substr($word, 0, 1)))
+                        ->implode('');
+                @endphp
+                <x-data-card :title="$tenant->name" :subtitle="$tenant->phone" :initials="$initials">
                     <x-slot:details>
-                        <dl class="grid grid-cols-2 gap-3 text-sm">
-                            <div><dt class="section-label">Nomor identitas</dt><dd class="mt-1 break-all font-semibold text-ink">{{ $tenant->id_number }}</dd></div>
-                            <div><dt class="section-label">Masuk / keluar</dt><dd class="mt-1 text-ink">{{ $tenant->entry_date?->format('d-m-Y') ?? '—' }} / {{ $tenant->exit_date?->format('d-m-Y') ?? '—' }}</dd></div>
+                        <dl class="grid grid-cols-1 gap-3 rounded-xl border border-neutral/50 bg-page/75 px-4 py-3 text-sm sm:grid-cols-2">
+                            <div>
+                                <dt class="text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Nomor identitas</dt>
+                                <dd class="mt-1 break-all font-semibold tabular-nums text-ink">{{ $tenant->id_number }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Masuk / keluar</dt>
+                                <dd class="mt-1 font-medium tabular-nums text-ink">{{ $tenant->entry_date?->locale('id')->translatedFormat('l, d F Y') ?? '—' }} <span class="text-muted">/</span> {{ $tenant->exit_date?->locale('id')->translatedFormat('l, d F Y') ?? '—' }}</dd>
+                            </div>
                         </dl>
                         @if ($tenant->id_photo_path)
-                            <div class="mt-4 flex flex-wrap gap-2">
-                                <x-button variant="outline" :href="route('tenants.id-photo.preview', $tenant)" target="_blank" rel="noopener">
-                                    <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                            <div class="mt-3 flex flex-wrap items-center gap-2">
+                                <x-button variant="outline" class="!py-1.5 !px-3 !text-xs" :href="route('tenants.id-photo.preview', $tenant)" target="_blank" rel="noopener">
+                                    <svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
                                     Lihat KTP
                                 </x-button>
-                                <x-button variant="secondary" :href="route('tenants.id-photo', $tenant)">Unduh KTP</x-button>
+                                <x-button variant="secondary" class="!py-1.5 !px-3 !text-xs" :href="route('tenants.id-photo', $tenant)">Unduh KTP</x-button>
                             </div>
                         @else
-                            <p class="mt-4 text-sm text-muted">Foto KTP belum ditambahkan.</p>
+                            <div class="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-surface-alt/80 px-2.5 py-1 text-xs font-medium text-muted">
+                                <span class="size-1.5 rounded-full bg-muted/60"></span>
+                                Foto KTP belum ditambahkan
+                            </div>
                         @endif
                     </x-slot:details>
                     <x-slot:actions>
-                        <x-button variant="outline" :href="route('tenants.edit', $tenant)">Ubah data</x-button>
+                        <x-button variant="outline" class="!py-2 !px-3.5 !text-xs" :href="route('tenants.edit', $tenant)">Ubah data</x-button>
                         <form method="POST" action="{{ route('tenants.destroy', $tenant) }}" data-confirm-delete="penyewa {{ $tenant->name }}">
                             @csrf @method('DELETE')
                             <x-button type="submit" variant="icon" ariaLabel="Hapus data penyewa {{ $tenant->name }}">
@@ -63,9 +79,9 @@
         <div class="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <p class="text-sm text-muted">Menampilkan {{ $tenants->firstItem() }}–{{ $tenants->lastItem() }} dari {{ $tenants->total() }} penyewa</p>
             <nav aria-label="Pagination" class="flex items-center gap-2">
-                @if ($tenants->previousPageUrl())<a href="{{ $tenants->previousPageUrl() }}" class="rounded-full bg-neutral px-4 py-2 text-sm font-bold text-ink">Sebelum</a>@else<span class="rounded-full bg-neutral/60 px-4 py-2 text-sm font-bold text-muted/60">Sebelum</span>@endif
+                @if ($tenants->previousPageUrl())<a href="{{ $tenants->previousPageUrl() }}" class="rounded-lg bg-neutral px-3.5 py-2 text-sm font-bold text-ink">Sebelum</a>@else<span class="rounded-lg bg-neutral/60 px-3.5 py-2 text-sm font-bold text-muted/60">Sebelum</span>@endif
                 <span class="px-2 text-xs font-bold text-muted">{{ $tenants->currentPage() }} / {{ $tenants->lastPage() }}</span>
-                @if ($tenants->nextPageUrl())<a href="{{ $tenants->nextPageUrl() }}" class="rounded-full bg-primary px-4 py-2 text-sm font-bold text-white shadow-primary">Lanjut</a>@else<span class="rounded-full bg-primary/40 px-4 py-2 text-sm font-bold text-white/80">Lanjut</span>@endif
+                @if ($tenants->nextPageUrl())<a href="{{ $tenants->nextPageUrl() }}" class="rounded-lg bg-primary px-3.5 py-2 text-sm font-bold text-white shadow-primary">Lanjut</a>@else<span class="rounded-lg bg-primary/40 px-3.5 py-2 text-sm font-bold text-white/80">Lanjut</span>@endif
             </nav>
         </div>
     @else

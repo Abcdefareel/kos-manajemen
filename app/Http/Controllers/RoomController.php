@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Booking;
 use App\Models\Room;
 use App\Support\CurrentKos;
 use Illuminate\Http\RedirectResponse;
@@ -14,7 +15,14 @@ class RoomController extends Controller
     public function index(): View
     {
         return view('rooms.index', [
-            'rooms' => CurrentKos::query(Room::query())->orderBy('room_number')->paginate(15),
+            'rooms' => CurrentKos::query(Room::query())
+                ->with(['bookings' => fn ($query) => $query
+                    ->where('status', Booking::STATUS_BOOKED)
+                    ->with('tenant')
+                    ->latest('start_date')
+                    ->latest('id')])
+                ->orderBy('room_number')
+                ->paginate(15),
             'roomCount' => CurrentKos::query(Room::query())->count(),
             'availableRoomCount' => CurrentKos::query(Room::query())->where('status', Room::STATUS_EMPTY)->count(),
         ]);
